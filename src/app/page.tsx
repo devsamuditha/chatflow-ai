@@ -1,4 +1,4 @@
-export default function () {
+export default function Home() {
   return (
     <main>
       <h1>Welcome to ChartFlow-AI</h1>
