@@ -13,7 +13,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "ChartFlow AI",
+  title: "ChatFlow AI",
   description: "Your AI-powered customer communication platform",
 };
 
