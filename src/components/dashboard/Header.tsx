@@ -1,19 +1,22 @@
+import Link from "next/link";
+import WorkspaceSwitcher from "./WorkspaceSwitcher";
+
 export type HeaderProps = {
   onOpenMobileMenu?: () => void;
 };
 
 export default function Header({ onOpenMobileMenu }: HeaderProps) {
   return (
-    <header className="flex items-center justify-between border-b border-gray-200 bg-white px-4 sm:px-6 lg:px-8 py-4">
-      {/* Left Section: Mobile Menu Trigger + Page Title */}
-      <div className="flex items-center gap-3">
+    <header className="flex items-center justify-between border-b border-gray-200 bg-white px-4 sm:px-6 lg:px-8 py-3 sm:py-3.5 gap-4">
+      {/* Left Section: Mobile Menu Trigger + Workspace Switcher */}
+      <div className="flex items-center gap-3 min-w-0">
         {onOpenMobileMenu && (
           <button
             id="mobile-menu-button"
             type="button"
             onClick={onOpenMobileMenu}
             aria-label="Open navigation menu"
-            className="inline-flex items-center justify-center rounded-lg p-2 text-gray-600 hover:bg-gray-100 hover:text-gray-900 lg:hidden focus:outline-none focus:ring-2 focus:ring-green-600 transition-colors"
+            className="inline-flex items-center justify-center rounded-lg p-2 text-gray-600 hover:bg-gray-100 hover:text-gray-900 lg:hidden focus:outline-none focus:ring-2 focus:ring-green-600 transition-colors shrink-0"
           >
             <svg
               className="h-6 w-6"
@@ -32,24 +35,18 @@ export default function Header({ onOpenMobileMenu }: HeaderProps) {
           </button>
         )}
 
-        <div>
-          <h2 className="text-lg sm:text-xl font-semibold text-gray-800">
-            Dashboard
-          </h2>
-          <p className="text-xs sm:text-sm text-gray-500">
-            Welcome back to ChatFlow AI
-          </p>
-        </div>
+        {/* Global Workspace / Organization Switcher */}
+        <WorkspaceSwitcher />
       </div>
 
       {/* Right Section */}
-      <div className="flex items-center gap-3 sm:gap-6">
+      <div className="flex items-center gap-3 sm:gap-6 shrink-0">
         {/* Search - hidden on small mobile, visible on sm and up */}
         <div className="hidden sm:block">
           <input
             type="text"
             placeholder="Search..."
-            className="w-44 md:w-64 rounded-lg border border-gray-200 px-4 py-2 text-sm outline-none focus:border-green-600 transition-colors"
+            className="w-40 md:w-56 lg:w-64 rounded-lg border border-gray-200 px-4 py-2 text-sm outline-none focus:border-green-600 transition-colors"
           />
         </div>
 
@@ -63,12 +60,16 @@ export default function Header({ onOpenMobileMenu }: HeaderProps) {
         </button>
 
         {/* User Profile */}
-        <div className="flex items-center gap-3">
+        <Link
+          href="/dashboard/profile"
+          aria-label="View user profile and account settings"
+          className="flex items-center gap-3 rounded-lg p-1 hover:bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-green-600 transition-colors"
+        >
           <div className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-full bg-green-100 font-semibold text-green-700 text-sm">
             S
           </div>
 
-          <div className="hidden sm:block">
+          <div className="hidden sm:block text-left">
             <p className="text-sm font-medium text-gray-800">
               Samu
             </p>
@@ -76,7 +77,7 @@ export default function Header({ onOpenMobileMenu }: HeaderProps) {
               Administrator
             </p>
           </div>
-        </div>
+        </Link>
       </div>
     </header>
   );

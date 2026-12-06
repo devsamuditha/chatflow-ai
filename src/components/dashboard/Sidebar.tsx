@@ -14,7 +14,9 @@ const navItems: NavItem[] = [
   { name: "Knowledge Base", href: "/dashboard/knowledge" },
   { name: "Channels", href: "/dashboard/channels" },
   { name: "Leads", href: "/dashboard/leads" },
+  { name: "Organization", href: "/dashboard/organization" },
   { name: "Team", href: "/dashboard/team" },
+  { name: "Profile", href: "/dashboard/profile" },
   { name: "Settings", href: "/dashboard/settings" },
 ];
 
