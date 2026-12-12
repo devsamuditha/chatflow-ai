@@ -1,8 +1,17 @@
 "use client";
 
-import React from "react";
-import Badge, { BadgeVariant } from "@/components/ui/Badge";
-import { ConversationThread, ChannelType, ConversationStatus } from "@/types/conversation";
+import ChannelIcon from "@/components/channels/ChannelIcon";
+import { ConversationThread } from "@/types/conversation";
+import { ChannelType } from "@/types/channel";
+
+export type ConversationCategory =
+  | "all"
+  | "unassigned"
+  | "assigned"
+  | "ai"
+  | "waiting"
+  | "resolved"
+  | "archived";
 
 export type ConversationListProps = {
   conversations: ConversationThread[];
@@ -11,48 +20,29 @@ export type ConversationListProps = {
   searchQuery: string;
   onSearchChange: (q: string) => void;
   selectedChannel: string;
-  onChannelChange: (ch: string) => void;
+  onChannelChange: (channel: string) => void;
+  selectedStatus: string;
+  onStatusChange: (status: string) => void;
+  selectedAgent: string;
+  onAgentChange: (agent: string) => void;
+  category: ConversationCategory;
 };
 
-const channelFilterOptions = [
-  { id: "all", label: "All" },
-  { id: "whatsapp", label: "WhatsApp" },
-  { id: "web", label: "Web Chat" },
-  { id: "email", label: "Email" },
-];
-
-const channelConfigMap: Record<ChannelType, { label: string; badgeClass: string; icon: string }> = {
-  whatsapp: {
-    label: "WhatsApp",
-    badgeClass: "bg-emerald-50 text-emerald-700 border-emerald-200/60",
-    icon: "📱",
-  },
-  web: {
-    label: "Web Chat",
-    badgeClass: "bg-blue-50 text-blue-700 border-blue-200/60",
-    icon: "💬",
-  },
-  email: {
-    label: "Email",
-    badgeClass: "bg-violet-50 text-violet-700 border-violet-200/60",
-    icon: "✉️",
-  },
+const channelLabels: Record<ChannelType, string> = {
+  whatsapp: "WhatsApp",
+  website: "Website",
+  email: "Email",
+  messenger: "Messenger",
+  instagram: "Instagram",
+  telegram: "Telegram",
+  sms: "SMS",
+  viber: "Viber",
+  slack: "Slack",
+  discord: "Discord",
 };
 
-const statusBadgeMap: Record<ConversationStatus, { variant: BadgeVariant; label: string }> = {
-  resolved: { variant: "success", label: "Resolved" },
-  active: { variant: "neutral", label: "Active" },
-  pending: { variant: "warning", label: "Pending" },
-};
-
-function getInitials(name: string): string {
-  return name
-    .split(" ")
-    .map((part) => part[0])
-    .filter(Boolean)
-    .slice(0, 2)
-    .join("")
-    .toUpperCase();
+function getInitials(name: string) {
+  return name.split(" ").map((part) => part[0]).filter(Boolean).slice(0, 2).join("").toUpperCase();
 }
 
 export default function ConversationList({
@@ -63,162 +53,115 @@ export default function ConversationList({
   onSearchChange,
   selectedChannel,
   onChannelChange,
+  selectedStatus,
+  onStatusChange,
+  selectedAgent,
+  onAgentChange,
+  category,
 }: ConversationListProps) {
-  // Filter logic
-  const filteredConversations = conversations.filter((item) => {
-    const matchesChannel =
-      selectedChannel === "all" || item.channel === selectedChannel;
-
-    const query = searchQuery.toLowerCase().trim();
-    const matchesQuery =
+  const filtered = conversations.filter((conversation) => {
+    const query = searchQuery.trim().toLowerCase();
+    const matchesSearch =
       !query ||
-      item.customer.name.toLowerCase().includes(query) ||
-      (item.customer.company &&
-        item.customer.company.toLowerCase().includes(query)) ||
-      item.lastMessage.toLowerCase().includes(query);
+      conversation.customer.name.toLowerCase().includes(query) ||
+      conversation.customer.email?.toLowerCase().includes(query) ||
+      conversation.customer.company?.toLowerCase().includes(query) ||
+      conversation.lastMessage.toLowerCase().includes(query);
+    const matchesChannel = selectedChannel === "all" || conversation.channel === selectedChannel;
+    const matchesStatus = selectedStatus === "all" || conversation.status === selectedStatus;
+    const matchesAgent =
+      selectedAgent === "all" ||
+      (selectedAgent === "unassigned" && !conversation.assignedAgent) ||
+      conversation.assignedAgent?.id === selectedAgent;
+    const matchesCategory =
+      category === "all" ||
+      (category === "unassigned" && !conversation.assignedAgent) ||
+      (category === "assigned" && Boolean(conversation.assignedAgent)) ||
+      (category === "ai" && conversation.mode === "ai") ||
+      (category === "waiting" && conversation.mode === "waiting") ||
+      (category === "resolved" && conversation.status === "resolved") ||
+      (category === "archived" && conversation.status === "archived");
 
-    return matchesChannel && matchesQuery;
+    return matchesSearch && matchesChannel && matchesStatus && matchesAgent && matchesCategory;
   });
 
-  return (
-    <aside className="w-full md:w-80 lg:w-96 flex flex-col bg-white border-r border-gray-200 shrink-0 h-full">
-      {/* Search Header */}
-      <div className="p-4 border-b border-gray-100 space-y-3">
-        <div className="flex items-center justify-between">
-          <h1 className="text-lg font-bold tracking-tight text-gray-900">
-            Inbox
-          </h1>
-          <span className="text-xs font-semibold text-gray-500 bg-gray-100 px-2 py-0.5 rounded-full">
-            {conversations.length} total
-          </span>
-        </div>
+  const channels = Array.from(new Set(conversations.map((conversation) => conversation.channel)));
+  const agents = Array.from(
+    new Map(
+      conversations
+        .filter((conversation) => conversation.assignedAgent)
+        .map((conversation) => [conversation.assignedAgent!.id, conversation.assignedAgent!])
+    ).values()
+  );
 
-        {/* Search input */}
-        <div className="relative">
-          <span className="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none text-gray-400">
-            <svg
-              className="h-4 w-4"
-              fill="none"
-              viewBox="0 0 24 24"
-              strokeWidth="2"
-              stroke="currentColor"
-              aria-hidden="true"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"
-              />
-            </svg>
-          </span>
+  return (
+    <aside className="flex h-full w-full flex-col border-r border-gray-200 bg-white md:w-[340px] lg:w-[360px]">
+      <div className="border-b border-gray-100 p-4">
+        <div className="flex items-center justify-between">
+          <h2 className="text-base font-semibold text-gray-900">Conversations</h2>
+          <span className="rounded-full bg-gray-100 px-2 py-1 text-[11px] font-semibold text-gray-500">{filtered.length}</span>
+        </div>
+        <div className="relative mt-3">
+          <svg className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg>
           <input
-            type="text"
-            placeholder="Search conversations..."
+            type="search"
             value={searchQuery}
-            onChange={(e) => onSearchChange(e.target.value)}
-            className="w-full rounded-lg border border-gray-200 pl-9 pr-3 py-1.5 text-xs text-gray-900 placeholder:text-gray-400 focus:outline-none focus:border-green-600 focus:ring-1 focus:ring-green-600"
+            onChange={(event) => onSearchChange(event.target.value)}
+            placeholder="Search customer or message"
+            className="w-full rounded-lg border border-gray-200 py-2 pl-9 pr-3 text-xs text-gray-900 placeholder:text-gray-400 focus:border-green-600 focus:outline-none focus:ring-2 focus:ring-green-600/20"
           />
         </div>
-
-        {/* Channel Filter Pills */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs">
-          {channelFilterOptions.map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => onChannelChange(tab.id)}
-              className={`rounded-full px-2.5 py-1 font-medium transition-colors whitespace-nowrap ${
-                selectedChannel === tab.id
-                  ? "bg-green-700 text-white"
-                  : "bg-gray-100 text-gray-600 hover:bg-gray-200"
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
+        <div className="mt-3 grid grid-cols-3 gap-2">
+          <select value={selectedChannel} onChange={(event) => onChannelChange(event.target.value)} className="min-w-0 rounded-lg border border-gray-200 px-2 py-1.5 text-[11px] text-gray-600 focus:border-green-600 focus:outline-none" aria-label="Filter by channel">
+            <option value="all">Channel: All</option>
+            {channels.map((channel) => <option key={channel} value={channel}>{channelLabels[channel]}</option>)}
+          </select>
+          <select value={selectedStatus} onChange={(event) => onStatusChange(event.target.value)} className="min-w-0 rounded-lg border border-gray-200 px-2 py-1.5 text-[11px] text-gray-600 focus:border-green-600 focus:outline-none" aria-label="Filter by status">
+            <option value="all">Status: All</option>
+            <option value="active">Active</option>
+            <option value="pending">Pending</option>
+            <option value="resolved">Resolved</option>
+            <option value="archived">Archived</option>
+          </select>
+          <select value={selectedAgent} onChange={(event) => onAgentChange(event.target.value)} className="min-w-0 rounded-lg border border-gray-200 px-2 py-1.5 text-[11px] text-gray-600 focus:border-green-600 focus:outline-none" aria-label="Filter by agent">
+            <option value="all">Agent: All</option>
+            <option value="unassigned">Unassigned</option>
+            {agents.map((agent) => <option key={agent.id} value={agent.id}>{agent.name}</option>)}
+          </select>
         </div>
       </div>
 
-      {/* Conversations List */}
-      <div className="flex-1 overflow-y-auto divide-y divide-gray-100">
-        {filteredConversations.length === 0 ? (
-          <div className="p-8 text-center">
-            <p className="text-sm font-medium text-gray-600">
-              No conversations found
-            </p>
-            <p className="mt-1 text-xs text-gray-400">
-              Try adjusting your search query or channel filter.
-            </p>
+      <div className="flex-1 overflow-y-auto">
+        {filtered.length === 0 ? (
+          <div className="px-6 py-12 text-center">
+            <p className="text-sm font-medium text-gray-700">No conversations found</p>
+            <p className="mt-1 text-xs text-gray-400">Try clearing a search or filter.</p>
           </div>
         ) : (
-          filteredConversations.map((item) => {
-            const isSelected = item.id === selectedId;
-            const channelInfo = channelConfigMap[item.channel];
-            const statusInfo = statusBadgeMap[item.status];
-
+          filtered.map((conversation) => {
+            const isSelected = conversation.id === selectedId;
             return (
               <button
-                key={item.id}
+                key={conversation.id}
                 type="button"
-                onClick={() => onSelectConversation(item.id)}
-                className={`w-full text-left p-4 transition-colors flex items-start gap-3 border-l-4 ${
-                  isSelected
-                    ? "bg-green-50/60 border-green-600"
-                    : "border-transparent hover:bg-gray-50/80"
-                }`}
+                onClick={() => onSelectConversation(conversation.id)}
+                className={`relative flex w-full gap-3 border-b border-gray-100 px-4 py-3.5 text-left transition-colors ${
+                  isSelected ? "bg-green-50" : "hover:bg-gray-50"
+                } ${isSelected ? "before:absolute before:left-0 before:top-0 before:h-full before:w-1 before:bg-green-700" : ""}`}
               >
-                {/* Initials Avatar */}
-                <div
-                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-green-100 text-green-700 font-semibold text-xs"
-                  aria-hidden="true"
-                >
-                  {getInitials(item.customer.name)}
-                </div>
-
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-green-100 text-xs font-semibold text-green-700">{getInitials(conversation.customer.name)}</div>
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="text-sm font-semibold text-gray-900 truncate">
-                      {item.customer.name}
-                    </span>
-                    <time className="text-[11px] text-gray-400 shrink-0 whitespace-nowrap">
-                      {item.lastMessageTimestamp}
-                    </time>
+                  <div className="flex items-center gap-2">
+                    <p className="truncate text-sm font-semibold text-gray-900">{conversation.customer.name}</p>
+                    {conversation.priority === "urgent" && <span className="h-2 w-2 rounded-full bg-red-500" aria-label="Urgent priority" />}
+                    {conversation.priority === "high" && <span className="h-2 w-2 rounded-full bg-amber-500" aria-label="High priority" />}
                   </div>
-
-                  {item.customer.company && (
-                    <p className="text-xs text-gray-500 truncate">
-                      {item.customer.company}
-                    </p>
-                  )}
-
-                  <p className="mt-1 text-xs text-gray-600 line-clamp-2">
-                    {item.lastMessage}
-                  </p>
-
-                  {/* Metadata Tags */}
-                  <div className="mt-2 flex items-center gap-1.5 flex-wrap">
-                    <span
-                      className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-medium border ${channelInfo.badgeClass}`}
-                    >
-                      <span>{channelInfo.icon}</span>
-                      <span>{channelInfo.label}</span>
-                    </span>
-
-                    <Badge variant={statusInfo.variant}>
-                      {statusInfo.label}
-                    </Badge>
-
-                    {item.isAiHandled && (
-                      <span className="inline-flex items-center rounded-md bg-purple-50 px-1.5 py-0.5 text-[10px] font-medium text-purple-700 border border-purple-200/60">
-                        ⚡ AI Handled
-                      </span>
-                    )}
-
-                    {item.unreadCount > 0 && (
-                      <span className="ml-auto inline-flex items-center justify-center h-4.5 min-w-4.5 px-1 rounded-full bg-green-700 text-white text-[10px] font-bold">
-                        {item.unreadCount}
-                      </span>
-                    )}
+                  <p className="mt-0.5 truncate text-xs text-gray-500">{conversation.lastMessage}</p>
+                  <div className="mt-2 flex items-center gap-2">
+                    <ChannelIcon type={conversation.channel} size="sm" />
+                    <span className="text-[10px] font-medium text-gray-500">{channelLabels[conversation.channel]}</span>
+                    <span className="ml-auto text-[10px] text-gray-400">{conversation.lastMessageTimestamp}</span>
+                    {conversation.unreadCount > 0 && <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-green-700 px-1 text-[10px] font-bold text-white">{conversation.unreadCount}</span>}
                   </div>
                 </div>
               </button>

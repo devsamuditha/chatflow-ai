@@ -1,284 +1,375 @@
 "use client";
 
-import React, { useState, useRef, useEffect } from "react";
-import Badge, { BadgeVariant } from "@/components/ui/Badge";
+import { FormEvent, useEffect, useRef, useState } from "react";
+import ChannelIcon from "@/components/channels/ChannelIcon";
 import Button from "@/components/ui/Button";
-import {
-  ConversationThread,
-  ConversationStatus,
-  ChannelType,
-} from "@/types/conversation";
+import { ConversationStatus, ConversationThread } from "@/types/conversation";
+import { ChannelType } from "@/types/channel";
+
+const channelLabels: Record<ChannelType, string> = {
+  whatsapp: "WhatsApp",
+  website: "Website",
+  email: "Email",
+  messenger: "Messenger",
+  instagram: "Instagram",
+  telegram: "Telegram",
+  sms: "SMS",
+  viber: "Viber",
+  slack: "Slack",
+  discord: "Discord",
+};
 
 export type ChatWindowProps = {
   conversation: ConversationThread | null;
   onSendMessage: (text: string) => void;
-  onToggleStatus: (newStatus: ConversationStatus) => void;
+  onToggleStatus: (status: ConversationStatus) => void;
+  onTakeOver: () => void;
+  onReturnToAI: () => void;
+  onAssignAgent: (agentId: string, name: string, initials: string) => void;
+  onPriorityChange: (priority: ConversationThread["priority"]) => void;
+  onTagsChange: (tags: string[]) => void;
   onBackToList?: () => void;
 };
 
-const statusBadgeMap: Record<ConversationStatus, { variant: BadgeVariant; label: string }> = {
-  resolved: { variant: "success", label: "Resolved" },
-  active: { variant: "neutral", label: "Active" },
-  pending: { variant: "warning", label: "Pending" },
-};
+const agents = [
+  { id: "agent-1", name: "Samu Kasari", initials: "SK" },
+  { id: "agent-2", name: "Nina Patel", initials: "NP" },
+  { id: "agent-3", name: "Marco Silva", initials: "MS" },
+];
 
-const channelConfigMap: Record<ChannelType, { label: string; icon: string }> = {
-  whatsapp: { label: "WhatsApp", icon: "📱" },
-  web: { label: "Web Chat", icon: "💬" },
-  email: { label: "Email", icon: "✉️" },
-};
+const aiSuggestions = [
+  "Thanks for the details. I am checking this now and will share the next step shortly.",
+  "I found a matching resolution for you. Please confirm if you would like me to continue.",
+  "I understand the urgency. Let me review the account and get this resolved for you.",
+];
 
-function getInitials(name: string): string {
-  return name
-    .split(" ")
-    .map((part) => part[0])
-    .filter(Boolean)
-    .slice(0, 2)
-    .join("")
-    .toUpperCase();
+function getInitials(name: string) {
+  return name.split(" ").map((part) => part[0]).filter(Boolean).slice(0, 2).join("").toUpperCase();
 }
 
 export default function ChatWindow({
   conversation,
   onSendMessage,
   onToggleStatus,
+  onTakeOver,
+  onReturnToAI,
+  onAssignAgent,
+  onPriorityChange,
+  onTagsChange,
   onBackToList,
 }: ChatWindowProps) {
   const [replyText, setReplyText] = useState("");
+  const [detailsOpen, setDetailsOpen] = useState(true);
+  const [internalNotes, setInternalNotes] = useState(conversation?.customer.internalNotes || "");
+  const [customerTags, setCustomerTags] = useState<string[]>(conversation?.customer.tags || []);
+  const [tagInput, setTagInput] = useState("");
+  const [conversationTags, setConversationTags] = useState<string[]>(conversation?.tags || []);
+  const [conversationTagInput, setConversationTagInput] = useState("");
+  const [suggestionIndex, setSuggestionIndex] = useState(0);
+  const [suggestionText, setSuggestionText] = useState(aiSuggestions[0]);
+  const [feedback, setFeedback] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
-  // Auto-scroll to bottom of messages feed when new message arrives
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [conversation?.messages]);
 
   if (!conversation) {
     return (
-      <div className="flex-1 flex flex-col items-center justify-center p-8 bg-gray-50/50 text-center">
-        <div className="flex h-14 w-14 items-center justify-center rounded-full bg-green-100 text-green-700 text-2xl">
-          💬
+      <div className="flex flex-1 flex-col items-center justify-center bg-gray-50 px-6 text-center">
+        <div className="flex h-12 w-12 items-center justify-center rounded-full bg-green-100 text-green-700">
+          <svg className="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M4 5h16v11H9l-5 4V5z" /></svg>
         </div>
-        <h2 className="mt-4 text-base font-semibold text-gray-800">
-          No Conversation Selected
-        </h2>
-        <p className="mt-1 text-xs text-gray-500 max-w-xs">
-          Select a customer conversation from the inbox on the left to review
-          message history and send replies.
-        </p>
+        <h2 className="mt-3 text-sm font-semibold text-gray-900">Select a conversation</h2>
+        <p className="mt-1 max-w-xs text-xs text-gray-500">Choose a customer from the inbox to view messages and details.</p>
       </div>
     );
   }
 
-  const channelInfo = channelConfigMap[conversation.channel];
-  const statusInfo = statusBadgeMap[conversation.status];
-
-  const handleSend = (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSend = (event: FormEvent) => {
+    event.preventDefault();
     if (!replyText.trim()) return;
-
     onSendMessage(replyText.trim());
     setReplyText("");
   };
 
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === "Enter" && !e.shiftKey) {
-      e.preventDefault();
-      handleSend(e);
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (event.key === "Enter" && !event.shiftKey) {
+      event.preventDefault();
+      if (replyText.trim()) onSendMessage(replyText.trim());
+      setReplyText("");
     }
   };
 
+  const addTag = () => {
+    const tag = tagInput.trim();
+    if (!tag || customerTags.includes(tag)) return;
+    setCustomerTags((previous) => [...previous, tag]);
+    setTagInput("");
+  };
+
+  const addConversationTag = () => {
+    const tag = conversationTagInput.trim();
+    if (!tag || conversationTags.includes(tag)) return;
+    const nextTags = [...conversationTags, tag];
+    setConversationTags(nextTags);
+    setConversationTagInput("");
+    onTagsChange(nextTags);
+  };
+
+  const removeConversationTag = (tag: string) => {
+    const nextTags = conversationTags.filter((item) => item !== tag);
+    setConversationTags(nextTags);
+    onTagsChange(nextTags);
+  };
+
+  const regenerateSuggestion = () => {
+    const nextIndex = (suggestionIndex + 1) % aiSuggestions.length;
+    setSuggestionIndex(nextIndex);
+    setSuggestionText(aiSuggestions[nextIndex]);
+  };
+
+  const modeLabel =
+    conversation.mode === "ai"
+      ? "AI Handling"
+      : conversation.mode === "waiting"
+      ? "Waiting for Human"
+      : conversation.mode === "resolved"
+      ? "Resolved"
+      : "Human Handling";
+
   return (
-    <section className="flex-1 flex flex-col bg-white h-full min-w-0">
-      {/* Chat Header */}
-      <header className="px-4 py-3 sm:px-6 sm:py-3.5 border-b border-gray-200 flex items-center justify-between gap-3 bg-white shrink-0">
-        <div className="flex items-center gap-3 min-w-0">
-          {/* Mobile Back Button */}
-          {onBackToList && (
-            <button
-              type="button"
-              onClick={onBackToList}
-              aria-label="Back to conversations list"
-              className="md:hidden p-1.5 -ml-1 text-gray-500 hover:text-gray-900 rounded-lg hover:bg-gray-100 transition-colors"
-            >
-              <svg
-                className="h-5 w-5"
-                fill="none"
-                viewBox="0 0 24 24"
-                strokeWidth="2"
-                stroke="currentColor"
-                aria-hidden="true"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18"
-                />
-              </svg>
+    <section className="flex h-full min-w-0 flex-1 bg-white">
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="flex min-h-[68px] items-center justify-between gap-3 border-b border-gray-200 px-4 py-3">
+          <div className="flex min-w-0 items-center gap-3">
+            {onBackToList && (
+              <button type="button" onClick={onBackToList} className="rounded-lg p-2 text-gray-500 hover:bg-gray-100 md:hidden" aria-label="Back to conversation list">
+                <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
+              </button>
+            )}
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-green-100 text-xs font-semibold text-green-700">{getInitials(conversation.customer.name)}</div>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="truncate text-sm font-semibold text-gray-900">{conversation.customer.name}</h2>
+                <span className="inline-flex items-center gap-1 rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-medium text-gray-600">
+                  <ChannelIcon type={conversation.channel} size="sm" />
+                  {channelLabels[conversation.channel]}
+                </span>
+              </div>
+              <p className="mt-0.5 truncate text-xs text-gray-500">{conversation.customer.email || conversation.customer.phone}</p>
+            </div>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-2">
+            <span className={`hidden rounded-full px-2.5 py-1 text-[10px] font-semibold sm:inline-flex ${
+              conversation.mode === "ai" ? "bg-purple-50 text-purple-700" : conversation.mode === "waiting" ? "bg-amber-50 text-amber-700" : "bg-green-50 text-green-700"
+            }`}>{modeLabel}</span>
+            {conversation.mode === "human" ? (
+              <Button type="button" variant="secondary" size="sm" onClick={() => {
+                onReturnToAI();
+                setFeedback("Conversation returned to AI handling.");
+              }}>Return to AI</Button>
+            ) : conversation.mode !== "resolved" ? (
+              <Button type="button" size="sm" onClick={() => {
+                onTakeOver();
+                setFeedback("Human takeover complete. Samu is now assigned.");
+              }}>Take over</Button>
+            ) : null}
+            {conversation.status === "resolved" ? (
+              <Button type="button" variant="outline" size="sm" onClick={() => onToggleStatus("active")}>Reopen</Button>
+            ) : (
+              <Button type="button" variant="outline" size="sm" onClick={() => onToggleStatus("resolved")}>Resolve</Button>
+            )}
+            <button type="button" onClick={() => setDetailsOpen((open) => !open)} className="rounded-lg p-2 text-gray-500 hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-green-600" aria-label={detailsOpen ? "Hide customer details" : "Show customer details"} aria-expanded={detailsOpen}>
+              <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="12" cy="8" r="3" /><path d="M5 20c.5-4 3-6 7-6s6.5 2 7 6" /></svg>
             </button>
-          )}
-
-          {/* Customer Avatar */}
-          <div
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-green-100 text-green-700 font-semibold text-xs shadow-xs"
-            aria-hidden="true"
-          >
-            {getInitials(conversation.customer.name)}
           </div>
+        </header>
 
-          {/* Customer Details */}
-          <div className="min-w-0">
-            <div className="flex items-center gap-2 flex-wrap">
-              <h2 className="text-sm font-bold text-gray-900 truncate">
-                {conversation.customer.name}
-              </h2>
-              <span className="inline-flex items-center gap-1 rounded-md bg-gray-100 px-1.5 py-0.5 text-[10px] font-medium text-gray-600">
-                <span>{channelInfo.icon}</span>
-                <span>{channelInfo.label}</span>
-              </span>
-            </div>
+        {feedback && (
+          <div role="status" className="border-b border-green-100 bg-green-50 px-4 py-2 text-xs text-green-700">
+            {feedback}
+            <button type="button" onClick={() => setFeedback(null)} className="ml-2 font-semibold">Dismiss</button>
+          </div>
+        )}
 
-            <div className="flex items-center gap-2 text-xs text-gray-500 truncate">
-              {conversation.customer.company && (
-                <span>{conversation.customer.company}</span>
-              )}
-              {conversation.customer.email && (
-                <>
-                  <span>•</span>
-                  <span className="truncate">{conversation.customer.email}</span>
-                </>
-              )}
-            </div>
+        <div className="flex-1 overflow-y-auto bg-gray-50/50 px-4 py-5 sm:px-6">
+          <div className="mx-auto max-w-3xl space-y-4">
+            {conversation.messages.map((message) => {
+              const isAgent = message.sender === "agent";
+              const isAI = message.sender === "ai";
+              return (
+                <div key={message.id} className={`flex ${isAgent ? "justify-end" : "justify-start"}`}>
+                  <div className={`max-w-[88%] sm:max-w-[72%] ${isAgent ? "items-end" : "items-start"} flex flex-col`}>
+                    <div className="mb-1 flex items-center gap-1.5 px-1 text-[10px] text-gray-500">
+                      <span className="font-medium">{message.senderName || (isAgent ? "Support Agent" : "Customer")}</span>
+                      {isAI && <span className="rounded bg-purple-100 px-1.5 py-0.5 font-semibold text-purple-700">AI</span>}
+                      <span>{message.timestamp}</span>
+                    </div>
+                    <div className={`whitespace-pre-line rounded-2xl px-4 py-3 text-sm leading-6 ${
+                      isAgent
+                        ? "rounded-tr-sm bg-green-700 text-white"
+                        : isAI
+                        ? "rounded-tl-sm border border-purple-200 bg-purple-50 text-purple-950"
+                        : "rounded-tl-sm border border-gray-200 bg-white text-gray-800"
+                    }`}>{message.text}</div>
+                    {isAgent && message.status && <span className="mt-1 px-1 text-[10px] capitalize text-gray-400">{message.status}</span>}
+                  </div>
+                </div>
+              );
+            })}
+            <div ref={messagesEndRef} />
           </div>
         </div>
 
-        {/* Right Header Actions */}
-        <div className="flex items-center gap-2 shrink-0">
-          <Badge variant={statusInfo.variant}>
-            {statusInfo.label}
-          </Badge>
-
-          {conversation.status === "active" ? (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => onToggleStatus("resolved")}
-              className="text-xs"
-            >
-              Resolve
-            </Button>
-          ) : (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => onToggleStatus("active")}
-              className="text-xs"
-            >
-              Reopen
-            </Button>
-          )}
-        </div>
-      </header>
-
-      {/* Messages Feed */}
-      <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 bg-gray-50/40">
-        {conversation.messages.map((msg) => {
-          const isAgent = msg.sender === "agent";
-          const isAi = msg.sender === "ai";
-
-          return (
-            <div
-              key={msg.id}
-              className={`flex flex-col ${
-                isAgent ? "items-end" : "items-start"
-              }`}
-            >
-              {/* Sender Name & Tag */}
-              <div className="flex items-center gap-1.5 text-[11px] text-gray-500 mb-1 px-1">
-                <span className="font-medium text-gray-700">
-                  {msg.senderName || (isAgent ? "Support Agent" : "Customer")}
-                </span>
-                {isAi && (
-                  <span className="text-[10px] font-bold text-purple-700 bg-purple-100 px-1 rounded">
-                    AI Bot
-                  </span>
-                )}
-                <span>•</span>
-                <span>{msg.timestamp}</span>
+        <footer className="border-t border-gray-200 p-3 sm:p-4">
+          {(conversation.mode === "ai" || conversation.mode === "waiting") && (
+            <div className="mb-3 rounded-xl border border-purple-200 bg-purple-50/70 p-3">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-semibold text-purple-800">AI response suggestion</p>
+                <button type="button" onClick={regenerateSuggestion} className="rounded-md px-2 py-1 text-[11px] font-medium text-purple-700 hover:bg-purple-100 focus:outline-none focus:ring-2 focus:ring-purple-500">Regenerate</button>
               </div>
-
-              {/* Message Bubble */}
-              <div
-                className={`max-w-[85%] sm:max-w-[70%] rounded-2xl p-3.5 text-xs sm:text-sm leading-relaxed shadow-xs whitespace-pre-line ${
-                  isAgent
-                    ? "bg-green-700 text-white rounded-tr-xs"
-                    : isAi
-                    ? "bg-purple-50 text-purple-950 border border-purple-200/80 rounded-tl-xs"
-                    : "bg-white text-gray-800 border border-gray-200 rounded-tl-xs"
-                }`}
+              <textarea
+                value={suggestionText}
+                onChange={(event) => setSuggestionText(event.target.value)}
+                rows={2}
+                className="mt-2 w-full resize-none rounded-lg border border-purple-200 bg-white px-3 py-2 text-xs leading-5 text-gray-800 focus:border-purple-500 focus:outline-none focus:ring-2 focus:ring-purple-500/20"
+                aria-label="Editable AI response suggestion"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  setReplyText(suggestionText);
+                  setFeedback("AI suggestion inserted into the composer.");
+                }}
+                className="mt-2 rounded-md bg-purple-700 px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-purple-800 focus:outline-none focus:ring-2 focus:ring-purple-500"
               >
-                {msg.text}
-              </div>
-
-              {/* Delivery Status Indicator */}
-              {isAgent && msg.status && (
-                <span className="text-[10px] text-gray-400 mt-0.5 px-1 capitalize">
-                  {msg.status}
-                </span>
-              )}
+                Insert suggestion
+              </button>
             </div>
-          );
-        })}
-        <div ref={messagesEndRef} />
+          )}
+          <form onSubmit={handleSend}>
+            <div className="rounded-xl border border-gray-200 focus-within:border-green-600 focus-within:ring-2 focus-within:ring-green-600/20">
+              <textarea
+                rows={2}
+                value={replyText}
+                onChange={(event) => setReplyText(event.target.value)}
+                onKeyDown={handleKeyDown}
+                placeholder={`Reply to ${conversation.customer.name}...`}
+                className="w-full resize-none rounded-t-xl border-0 px-3.5 py-3 text-sm text-gray-900 outline-none placeholder:text-gray-400"
+              />
+              <div className="flex items-center justify-between border-t border-gray-100 px-2 py-2">
+                <div className="flex items-center gap-1">
+                  <button type="button" onClick={() => setReplyText((text) => `${text}📎 `)} className="rounded-md p-2 text-gray-500 hover:bg-gray-100" aria-label="Attach a file" title="Attach a file">
+                    <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M8 12.5l7-7a3 3 0 114.2 4.2l-8.5 8.5a5 5 0 01-7-7l8.5-8.5" /></svg>
+                  </button>
+                  <button type="button" onClick={() => setReplyText((text) => `${text}🙂 `)} className="rounded-md p-2 text-xs font-bold text-gray-500 hover:bg-gray-100" aria-label="Add emoji" title="Add emoji">SMILE</button>
+                  <button type="button" onClick={() => setFeedback("Internal notes can be added from customer details.")} className="rounded-md px-2 py-1.5 text-xs font-medium text-gray-500 hover:bg-gray-100">Internal note</button>
+                </div>
+                <Button type="submit" size="sm" disabled={!replyText.trim()}>Send reply</Button>
+              </div>
+            </div>
+          </form>
+        </footer>
       </div>
 
-      {/* Message Composer */}
-      <footer className="p-3 sm:p-4 border-t border-gray-200 bg-white shrink-0">
-        <form onSubmit={handleSend} className="space-y-2">
-          <div className="relative">
-            <textarea
-              rows={2}
-              value={replyText}
-              onChange={(e) => setReplyText(e.target.value)}
-              onKeyDown={handleKeyDown}
-              placeholder={`Reply to ${conversation.customer.name} via ${channelInfo.label}... (Press Enter to send)`}
-              className="w-full resize-none rounded-xl border border-gray-200 px-3.5 py-2.5 text-xs sm:text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:border-green-600 focus:ring-1 focus:ring-green-600 transition-colors"
-            />
-          </div>
-
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 text-xs text-gray-400">
-              <span className="inline-block h-2 w-2 rounded-full bg-green-500" />
-              <span>Sending via {channelInfo.label} API</span>
+      {detailsOpen && (
+        <aside className="hidden w-[280px] shrink-0 overflow-y-auto border-l border-gray-200 bg-white xl:block">
+          <div className="border-b border-gray-100 px-5 py-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-semibold text-gray-900">Customer details</h3>
+              <button type="button" onClick={() => setDetailsOpen(false)} className="rounded p-1 text-gray-400 hover:bg-gray-100" aria-label="Collapse customer details">
+                <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M6 18L18 6M6 6l12 12" /></svg>
+              </button>
             </div>
-
-            <Button
-              type="submit"
-              variant="primary"
-              size="sm"
-              disabled={!replyText.trim()}
-              className="gap-1.5"
-            >
-              <span>Send reply</span>
-              <svg
-                className="h-3.5 w-3.5"
-                fill="none"
-                viewBox="0 0 24 24"
-                strokeWidth="2"
-                stroke="currentColor"
-                aria-hidden="true"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M6 12L3.269 3.126A59.768 59.768 0 0121.485 12 59.77 59.77 0 013.27 20.876L5.999 12zm0 0h7.5"
-                />
-              </svg>
-            </Button>
           </div>
-        </form>
-      </footer>
+          <div className="space-y-5 px-5 py-4 text-xs">
+            <div>
+              <p className="font-semibold text-gray-900">{conversation.customer.name}</p>
+              <p className="mt-1 text-gray-500">{conversation.customer.company || "Individual customer"}</p>
+            </div>
+            <dl className="space-y-2 text-gray-600">
+              {conversation.customer.email && <div><dt className="text-gray-400">Email</dt><dd className="mt-0.5 break-all">{conversation.customer.email}</dd></div>}
+              {conversation.customer.phone && <div><dt className="text-gray-400">Phone</dt><dd className="mt-0.5">{conversation.customer.phone}</dd></div>}
+              {conversation.customer.location && <div><dt className="text-gray-400">Location</dt><dd className="mt-0.5">{conversation.customer.location}</dd></div>}
+              <div><dt className="text-gray-400">First contact</dt><dd className="mt-0.5">{conversation.customer.firstContactDate || "Not recorded"}</dd></div>
+              <div><dt className="text-gray-400">Total conversations</dt><dd className="mt-0.5">{conversation.customer.totalConversations || 1}</dd></div>
+              <div><dt className="text-gray-400">Lead status</dt><dd className="mt-0.5 capitalize">{conversation.customer.leadStatus || "new"}</dd></div>
+            </dl>
+            <div className="space-y-3">
+              <label className="block">
+                <span className="mb-1 block font-medium text-gray-700">Assigned agent</span>
+                <select
+                  value={conversation.assignedAgent?.id || ""}
+                  onChange={(event) => {
+                    const agent = agents.find((item) => item.id === event.target.value);
+                    if (agent) onAssignAgent(agent.id, agent.name, agent.initials);
+                  }}
+                  className="w-full rounded-lg border border-gray-200 px-2 py-1.5 text-xs focus:border-green-600 focus:outline-none"
+                >
+                  <option value="">Unassigned</option>
+                  {agents.map((agent) => <option key={agent.id} value={agent.id}>{agent.name}</option>)}
+                </select>
+              </label>
+              <label className="block">
+                <span className="mb-1 block font-medium text-gray-700">Priority</span>
+                <select
+                  value={conversation.priority}
+                  onChange={(event) => onPriorityChange(event.target.value as ConversationThread["priority"])}
+                  className="w-full rounded-lg border border-gray-200 px-2 py-1.5 text-xs capitalize focus:border-green-600 focus:outline-none"
+                >
+                  <option value="low">Low</option>
+                  <option value="normal">Normal</option>
+                  <option value="high">High</option>
+                  <option value="urgent">Urgent</option>
+                </select>
+              </label>
+              <label className="block">
+                <span className="mb-1 block font-medium text-gray-700">Status</span>
+                <select
+                  value={conversation.status}
+                  onChange={(event) => onToggleStatus(event.target.value as ConversationStatus)}
+                  className="w-full rounded-lg border border-gray-200 px-2 py-1.5 text-xs capitalize focus:border-green-600 focus:outline-none"
+                >
+                  <option value="active">Active</option>
+                  <option value="pending">Pending</option>
+                  <option value="resolved">Resolved</option>
+                  <option value="archived">Archived</option>
+                </select>
+              </label>
+            </div>
+            <div>
+              <p className="mb-2 font-medium text-gray-700">Conversation tags</p>
+              <div className="flex flex-wrap gap-1.5">
+                {conversationTags.map((tag) => (
+                  <button key={tag} type="button" onClick={() => removeConversationTag(tag)} className="rounded-full bg-green-50 px-2 py-1 text-[10px] text-green-700 hover:bg-red-50 hover:text-red-600" title="Remove conversation tag">{tag}</button>
+                ))}
+              </div>
+              <div className="mt-2 flex gap-1">
+                <input value={conversationTagInput} onChange={(event) => setConversationTagInput(event.target.value)} onKeyDown={(event) => event.key === "Enter" && (event.preventDefault(), addConversationTag())} placeholder="Add tag" className="min-w-0 flex-1 rounded-lg border border-gray-200 px-2 py-1.5 text-xs focus:border-green-600 focus:outline-none" />
+                <button type="button" onClick={addConversationTag} className="rounded-lg border border-gray-200 px-2 text-xs font-medium text-green-700 hover:bg-green-50">Add</button>
+              </div>
+            </div>
+            <div>
+              <p className="mb-2 font-medium text-gray-700">Tags</p>
+              <div className="flex flex-wrap gap-1.5">
+                {customerTags.map((tag) => (
+                  <button key={tag} type="button" onClick={() => setCustomerTags((previous) => previous.filter((item) => item !== tag))} className="rounded-full bg-gray-100 px-2 py-1 text-[10px] text-gray-600 hover:bg-red-50 hover:text-red-600" title="Remove tag">{tag}</button>
+                ))}
+              </div>
+              <div className="mt-2 flex gap-1">
+                <input value={tagInput} onChange={(event) => setTagInput(event.target.value)} onKeyDown={(event) => event.key === "Enter" && (event.preventDefault(), addTag())} placeholder="Add tag" className="min-w-0 flex-1 rounded-lg border border-gray-200 px-2 py-1.5 text-xs focus:border-green-600 focus:outline-none" />
+                <button type="button" onClick={addTag} className="rounded-lg border border-gray-200 px-2 text-xs font-medium text-green-700 hover:bg-green-50">Add</button>
+              </div>
+            </div>
+            <div>
+              <label htmlFor="internal-notes" className="mb-2 block font-medium text-gray-700">Internal notes</label>
+              <textarea id="internal-notes" value={internalNotes} onChange={(event) => setInternalNotes(event.target.value)} rows={4} className="w-full resize-none rounded-lg border border-gray-200 px-3 py-2 text-xs leading-5 focus:border-green-600 focus:outline-none" />
+            </div>
+          </div>
+        </aside>
+      )}
     </section>
   );
 }

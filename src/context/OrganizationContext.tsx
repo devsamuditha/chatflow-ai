@@ -16,6 +16,8 @@ import {
   initialMockMemberships,
   buildUserOrganizationViews,
 } from "@/data/mockOrganizations";
+import { OrganizationChannel, ChannelType, ChannelStatus } from "@/types/channel";
+import { initialOrganizationChannels } from "@/data/mockChannels";
 
 export interface OrganizationContextType {
   currentUser: UserAccount;
@@ -38,6 +40,16 @@ export interface OrganizationContextType {
     orgId: string,
     data: OrganizationUpdateData
   ) => Organization | null;
+  organizationChannels: OrganizationChannel[];
+  addOrganizationChannel: (channelType: ChannelType) => boolean;
+  removeOrganizationChannel: (channelType: ChannelType) => void;
+  updateOrganizationChannel: (
+    channelType: ChannelType,
+    data: {
+      status?: ChannelStatus;
+      configuration?: Record<string, string>;
+    }
+  ) => void;
 }
 
 const OrganizationContext = createContext<OrganizationContextType | undefined>(
@@ -59,6 +71,9 @@ export function OrganizationProvider({
   const [activeOrgId, setActiveOrgIdState] = useState<string>(
     initialMockOrganizations[0]?.id || ""
   );
+  const [channelsByOrganization, setChannelsByOrganization] = useState<
+    Record<string, OrganizationChannel[]>
+  >(initialOrganizationChannels);
 
   // Derive composite user organization views strictly filtered to current user
   const userOrgViews = useMemo(() => {
@@ -139,6 +154,10 @@ export function OrganizationProvider({
 
     setOrganizations((prev) => [newOrg, ...prev]);
     setMemberships((prev) => [newMembership, ...prev]);
+    setChannelsByOrganization((previous) => ({
+      ...previous,
+      [newOrgId]: [],
+    }));
     setActiveOrgIdState(newOrgId);
 
     return newOrg;
@@ -182,6 +201,72 @@ export function OrganizationProvider({
     return updatedOrg;
   };
 
+  const organizationChannels = useMemo(() => {
+    if (!activeOrganization) return [];
+    return channelsByOrganization[activeOrganization.id] || [];
+  }, [channelsByOrganization, activeOrganization]);
+
+  const addOrganizationChannel = (channelType: ChannelType): boolean => {
+    if (!activeOrganization) return false;
+    const existing = (channelsByOrganization[activeOrganization.id] || []).some(
+      (channel) => channel.channelType === channelType
+    );
+    if (existing) return false;
+
+    setChannelsByOrganization((previous) => ({
+      ...previous,
+      [activeOrganization.id]: [
+        ...(previous[activeOrganization.id] || []),
+        {
+          channelType,
+          status: "configuration_required",
+          configuration: {},
+          addedAt: "Today",
+        },
+      ],
+    }));
+    return true;
+  };
+
+  const removeOrganizationChannel = (channelType: ChannelType): void => {
+    if (!activeOrganization) return;
+    setChannelsByOrganization((previous) => ({
+      ...previous,
+      [activeOrganization.id]: (previous[activeOrganization.id] || []).filter(
+        (channel) => channel.channelType !== channelType
+      ),
+    }));
+  };
+
+  const updateOrganizationChannel = (
+    channelType: ChannelType,
+    data: {
+      status?: ChannelStatus;
+      configuration?: Record<string, string>;
+    }
+  ): void => {
+    if (!activeOrganization) return;
+    setChannelsByOrganization((previous) => ({
+      ...previous,
+      [activeOrganization.id]: (previous[activeOrganization.id] || []).map(
+        (channel) =>
+          channel.channelType === channelType
+            ? {
+                ...channel,
+                ...data,
+                configuration: data.configuration
+                  ? { ...channel.configuration, ...data.configuration }
+                  : channel.configuration,
+                connectedAt:
+                  data.status === "connected"
+                    ? "Just now"
+                    : channel.connectedAt,
+              }
+            : channel
+      ),
+    }));
+  };
+
   const contextValue: OrganizationContextType = {
     currentUser,
     organizations,
@@ -194,6 +279,10 @@ export function OrganizationProvider({
     setActiveOrgId,
     createOrganization,
     updateOrganization,
+    organizationChannels,
+    addOrganizationChannel,
+    removeOrganizationChannel,
+    updateOrganizationChannel,
   };
 
   return (
