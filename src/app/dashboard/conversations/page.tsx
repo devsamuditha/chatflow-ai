@@ -226,6 +226,7 @@ export default function ConversationsPage() {
               selectedAgent={selectedAgent}
               onAgentChange={setSelectedAgent}
               category={category}
+              onCategoryChange={setCategory}
             />
           </div>
 

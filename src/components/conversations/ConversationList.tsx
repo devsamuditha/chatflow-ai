@@ -26,6 +26,7 @@ export type ConversationListProps = {
   selectedAgent: string;
   onAgentChange: (agent: string) => void;
   category: ConversationCategory;
+  onCategoryChange: (category: ConversationCategory) => void;
 };
 
 const channelLabels: Record<ChannelType, string> = {
@@ -58,6 +59,7 @@ export default function ConversationList({
   selectedAgent,
   onAgentChange,
   category,
+  onCategoryChange,
 }: ConversationListProps) {
   const filtered = conversations.filter((conversation) => {
     const query = searchQuery.trim().toLowerCase();
@@ -111,6 +113,20 @@ export default function ConversationList({
             className="w-full rounded-lg border border-gray-200 py-2 pl-9 pr-3 text-xs text-gray-900 placeholder:text-gray-400 focus:border-green-600 focus:outline-none focus:ring-2 focus:ring-green-600/20"
           />
         </div>
+        <select
+          value={category}
+          onChange={(event) => onCategoryChange(event.target.value as ConversationCategory)}
+          className="mt-3 w-full rounded-lg border border-gray-200 px-2 py-1.5 text-[11px] text-gray-600 focus:border-green-600 focus:outline-none lg:hidden"
+          aria-label="Filter by inbox category"
+        >
+          <option value="all">All Conversations</option>
+          <option value="unassigned">Unassigned</option>
+          <option value="assigned">Assigned to Me</option>
+          <option value="ai">AI Handled</option>
+          <option value="waiting">Waiting for Human</option>
+          <option value="resolved">Resolved</option>
+          <option value="archived">Archived</option>
+        </select>
         <div className="mt-3 grid grid-cols-3 gap-2">
           <select value={selectedChannel} onChange={(event) => onChannelChange(event.target.value)} className="min-w-0 rounded-lg border border-gray-200 px-2 py-1.5 text-[11px] text-gray-600 focus:border-green-600 focus:outline-none" aria-label="Filter by channel">
             <option value="all">Channel: All</option>

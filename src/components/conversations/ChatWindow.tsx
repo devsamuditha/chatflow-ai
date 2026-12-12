@@ -275,7 +275,14 @@ export default function ChatWindow({
       </div>
 
       {detailsOpen && (
-        <aside className="hidden w-[280px] shrink-0 overflow-y-auto border-l border-gray-200 bg-white xl:block">
+        <>
+          <button
+            type="button"
+            onClick={() => setDetailsOpen(false)}
+            className="fixed inset-0 z-[55] bg-gray-950/20 backdrop-blur-[1px] xl:hidden"
+            aria-label="Close customer details"
+          />
+          <aside className="fixed inset-y-0 right-0 z-[60] w-[min(340px,90vw)] shrink-0 overflow-y-auto border-l border-gray-200 bg-white shadow-xl xl:relative xl:inset-auto xl:z-auto xl:w-[280px] xl:shadow-none">
           <div className="border-b border-gray-100 px-5 py-4">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-semibold text-gray-900">Customer details</h3>
@@ -369,6 +376,7 @@ export default function ChatWindow({
             </div>
           </div>
         </aside>
+        </>
       )}
     </section>
   );

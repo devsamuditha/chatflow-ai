@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import DashboardShell from "@/components/dashboard/DashboardShell";
 import Button from "@/components/ui/Button";
 import ChannelCard from "@/components/channels/ChannelCard";
@@ -33,6 +33,15 @@ export default function ChannelsPage() {
   const [search, setSearch] = useState("");
   const [confirmation, setConfirmation] = useState<ConfirmationAction | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!confirmation) return;
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setConfirmation(null);
+    };
+    window.addEventListener("keydown", handleEscape);
+    return () => window.removeEventListener("keydown", handleEscape);
+  }, [confirmation]);
 
   const filteredChannels = useMemo(() => {
     return organizationChannels.filter((channel) => {
