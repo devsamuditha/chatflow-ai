@@ -8,12 +8,25 @@ interface NavItem {
   href: string;
 }
 
-const navItems: NavItem[] = [
+const primaryNavItems: NavItem[] = [
   { name: "Dashboard", href: "/dashboard" },
   { name: "Conversations", href: "/dashboard/conversations" },
   { name: "Knowledge Base", href: "/dashboard/knowledge" },
   { name: "Channels", href: "/dashboard/channels" },
   { name: "Leads", href: "/dashboard/leads" },
+];
+
+const aiTrainingNavItems: NavItem[] = [
+  { name: "AI Overview", href: "/dashboard/ai-training" },
+  { name: "RAG Knowledge", href: "/dashboard/ai-training/knowledge" },
+  { name: "Training Datasets", href: "/dashboard/ai-training/datasets" },
+  { name: "Fine-Tuning", href: "/dashboard/ai-training/fine-tuning" },
+  { name: "AI Playground", href: "/dashboard/ai-training/playground" },
+  { name: "Evaluations", href: "/dashboard/ai-training/evaluations" },
+  { name: "Model Management", href: "/dashboard/ai-training/models" },
+];
+
+const workspaceNavItems: NavItem[] = [
   { name: "Organization", href: "/dashboard/organization" },
   { name: "Team", href: "/dashboard/team" },
   { name: "Profile", href: "/dashboard/profile" },
@@ -36,7 +49,7 @@ export default function Sidebar({
   const pathname = usePathname();
 
   return (
-    <aside className="w-64 min-h-screen bg-white border-r border-gray-200 p-5 flex flex-col">
+    <aside className="w-64 min-h-screen overflow-y-auto bg-white border-r border-gray-200 p-5 flex flex-col">
       {/* Brand & Optional Close Button */}
       <div className="mb-10 flex items-center justify-between">
         <Link href="/dashboard" onClick={onNavClick} className="block">
@@ -76,30 +89,45 @@ export default function Sidebar({
 
       {/* Navigation */}
       <nav aria-label="Main Navigation">
-        <ul className="space-y-1">
-          {navItems.map((item) => {
-            const isActive =
-              pathname === item.href ||
-              (item.href !== "/dashboard" && pathname.startsWith(item.href));
+        <div className="space-y-5">
+          {[primaryNavItems, aiTrainingNavItems, workspaceNavItems].map(
+            (items, groupIndex) => (
+              <div key={groupIndex}>
+                {groupIndex === 1 && (
+                  <p className="mb-2 px-4 text-[10px] font-semibold uppercase tracking-[0.16em] text-gray-400">
+                    AI Training
+                  </p>
+                )}
+                <ul className="space-y-1">
+                  {items.map((item) => {
+                    const isActive =
+                      pathname === item.href ||
+                      (item.href !== "/dashboard" &&
+                        item.href !== "/dashboard/ai-training" &&
+                        pathname.startsWith(`${item.href}/`));
 
-            return (
-              <li key={item.href}>
-                <Link
-                  href={item.href}
-                  onClick={onNavClick}
-                  aria-current={isActive ? "page" : undefined}
-                  className={`block rounded-lg px-4 py-3 font-medium transition-colors ${
-                    isActive
-                      ? "bg-green-50 text-green-700"
-                      : "text-gray-600 hover:bg-gray-50"
-                  }`}
-                >
-                  {item.name}
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
+                    return (
+                      <li key={item.href}>
+                        <Link
+                          href={item.href}
+                          onClick={onNavClick}
+                          aria-current={isActive ? "page" : undefined}
+                          className={`block rounded-lg px-4 py-2.5 text-sm font-medium transition-colors ${
+                            isActive
+                              ? "bg-green-50 text-green-700"
+                              : "text-gray-600 hover:bg-gray-50"
+                          }`}
+                        >
+                          {item.name}
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            )
+          )}
+        </div>
       </nav>
     </aside>
   );
